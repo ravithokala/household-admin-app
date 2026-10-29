@@ -25,6 +25,42 @@ export function input(type, value, attrs = {}) {
 }
 
 /**
+ * A "from → to" date pair: the later box cannot go before the earlier one, and its phone picker
+ * opens at the earlier date instead of today. An optional later date is filled only while its
+ * picker is open and emptied again if left untouched, so blank still means none; a required one
+ * is filled with the earlier date when empty. (As the family calendar's linkDates.)
+ * @param {{ node: HTMLInputElement }} from
+ * @param {{ node: HTMLInputElement }} to
+ * @param {{ required?: boolean }} [opts]
+ */
+export function linkDates(from, to, { required = false } = {}) {
+  const sync = () => {
+    const start = from.node.value;
+    to.node.min = start;
+    if (start && to.node.value && to.node.value < start) to.node.value = start;
+    if (required && start && !to.node.value) to.node.value = start;
+  };
+  from.node.addEventListener('input', sync);
+  from.node.addEventListener('change', sync);
+  sync();
+  if (required) return;
+  let filled = false;
+  const open = () => {
+    if (to.node.value || !from.node.value) return;
+    to.node.value = from.node.value;
+    filled = true;
+  };
+  // Before the picker reads the value: a tap, or the box getting focus another way.
+  to.node.addEventListener('pointerdown', open);
+  to.node.addEventListener('focus', open);
+  to.node.addEventListener('change', () => { if (to.node.value !== from.node.value) filled = false; });
+  to.node.addEventListener('blur', () => {
+    if (filled && to.node.value === from.node.value) to.node.value = '';
+    filled = false;
+  });
+}
+
+/**
  * @param {string|null} value
  * @param {Array<[string, string]>} options  [value, label]
  */

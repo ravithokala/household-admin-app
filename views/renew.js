@@ -5,7 +5,7 @@ import { Renewals } from '../shared/renewals.js';
 import { Model } from '../shared/model.js';
 import { renewItem } from '../store/store.js';
 import { openSheet, toast } from './sheet.js';
-import { field, input, textarea, money, saveButton, showErrors } from './fields.js';
+import { field, input, textarea, money, saveButton, showErrors, linkDates } from './fields.js';
 
 /**
  * Mark as renewed: the new due date (suggested from the recurrence), provider, cost and any
@@ -33,6 +33,8 @@ export function renewSheet(item) {
     if (!edited && on) newDue.node.value = Renewals.suggestNextDue(item, on) ?? '';
   });
   suggest();
+  // The new due date's picker opens at the renewal date and cannot go before it; required unless a one-off.
+  linkDates(renewedOn, newDue, { required: !oneOff });
 
   const provider = input('text', item.provider, { maxlength: 120 });
   const cost = money(null);
