@@ -1,4 +1,4 @@
 // @ts-check
 
-/** Published 29 Oct 2026 · 29af24f. */
-export const VERSION = '29 Oct 2026 · 29af24f';
+/** Published 15 Nov 2026 · 56a20fc. */
+export const VERSION = '15 Nov 2026 · 56a20fc';

@@ -126,6 +126,8 @@ export function itemSheet(item, template = null) {
       provider: provider.get(), reference: reference.get(), cost_pence: cost.get(), notes: notes.get(),
       attachments: refFields.map((f) => ({ label: f.label.get(), location: f.location.get() })).filter((a) => a.label || a.location),
       archived: start.archived,
+      // Kept as it is: set with the item's In progress button (ADR-024).
+      in_progress: start.in_progress === true,
       on_calendar: onCalendar.get(), owners: owners.get(),
     });
     if (!r.ok) { showErrors(messages, r.errors); return; }

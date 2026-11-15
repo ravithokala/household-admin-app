@@ -10,6 +10,7 @@ import { Dates } from './dates.js';
  *   overdue  (red)    the act-by date has passed ("Expired" too if the due date has passed)
  *   actSoon  (amber)  act-by is today or within SOON_DAYS
  *   sorted   (green)  act-by is further away
+ *   inProgress (blue) done my part, waiting on someone else (ADR-024): never overdue; cleared when renewed
  *   done              a one-off that has been dealt with (archived)
  *
  * Shared with the phone app: scripts/sync-shared.js copies this file to pwa/shared/.
@@ -24,12 +25,13 @@ const Renewals = (() => {
   const actByDate = (dueDate, leadTimeDays) => Dates.addDays(dueDate, -leadTimeDays);
 
   /**
-   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'>} item
+   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean }} item
    * @param {string} today
    * @returns {Status}
    */
   function status(item, today) {
     if (item.archived) return 'done';
+    if (item.in_progress === true) return 'inProgress';
     const actBy = actByDate(item.due_date, item.lead_time_days);
     if (today > actBy) return 'overdue';
     return Dates.daysBetween(today, actBy) <= SOON_DAYS ? 'actSoon' : 'sorted';
@@ -37,7 +39,7 @@ const Renewals = (() => {
 
   /**
    * Everything the screens show about an item's dates.
-   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'>} item
+   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean }} item
    * @param {string} today
    */
   function describe(item, today) {
@@ -45,7 +47,7 @@ const Renewals = (() => {
     return {
       act_by: actBy,
       status: status(item, today),
-      expired: !item.archived && today > item.due_date,
+      expired: !item.archived && item.in_progress !== true && today > item.due_date,
       days_to_act: Dates.daysBetween(today, actBy),
       days_to_due: Dates.daysBetween(today, item.due_date),
     };
@@ -53,7 +55,8 @@ const Renewals = (() => {
 
   /**
    * The dashboard: live items whose act-by date is on or before today + horizon, grouped by
-   * status, each group soonest act-by first.
+   * status, each group soonest act-by first. In progress ones (ADR-024) are all listed, whatever
+   * their dates, until renewed.
    * @template {Item} T
    * @param {T[]} items
    * @param {string} today
@@ -61,11 +64,12 @@ const Renewals = (() => {
    */
   function attention(items, today, horizon = HORIZON_DAYS) {
     const limit = Dates.addDays(today, horizon);
-    /** @type {{ overdue: T[], actSoon: T[], sorted: T[] }} */
-    const groups = { overdue: [], actSoon: [], sorted: [] };
+    /** @type {{ overdue: T[], actSoon: T[], sorted: T[], inProgress: T[] }} */
+    const groups = { overdue: [], actSoon: [], sorted: [], inProgress: [] };
     for (const item of sortByActBy(items.filter((i) => !i.deleted && !i.archived))) {
-      if (actByDate(item.due_date, item.lead_time_days) > limit) continue;
       const s = status(item, today);
+      if (s === 'inProgress') { groups.inProgress.push(item); continue; }
+      if (actByDate(item.due_date, item.lead_time_days) > limit) continue;
       if (s !== 'done') groups[s].push(item);
     }
     return groups;
@@ -143,6 +147,8 @@ const Renewals = (() => {
       provider: renewal.provider ?? item.provider,
       cost_pence: renewal.cost_pence ?? item.cost_pence,
       archived: renewal.new_due_date === null,
+      // This cycle is over (ADR-024).
+      in_progress: false,
       version: item.version + 1,
       updated_at: meta.now,
       updated_by: meta.user,

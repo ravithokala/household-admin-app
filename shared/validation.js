@@ -25,7 +25,7 @@ const Validation = (() => {
   /** Fields the app may change on an item; the server sets the rest. */
   const ITEM_INPUT = Object.freeze(['title', 'category', 'template_id', 'entity_type', 'entity_id', 'due_date', 'lead_time_days',
     'recurrence_unit', 'recurrence_every', 'roll_from', 'owners', 'provider', 'reference', 'cost_pence', 'notes', 'attachments', 'archived',
-    'on_calendar']);
+    'on_calendar', 'in_progress']);
   const ENTITY_INPUT = Object.freeze(['entity_type', 'name', 'reg', 'make', 'model', 'address', 'is_rental', 'calendar_code']);
   /** A Family Calendar participant code, e.g. C, RT (ADR-013). */
   const CALENDAR_CODE = /^[A-Z][A-Z0-9]{0,3}$/;
@@ -163,6 +163,8 @@ const Validation = (() => {
       attachments,
       archived: input.archived === true,
       on_calendar: onCalendar,
+      // ADR-024: a done item is not in progress.
+      in_progress: input.in_progress === true && input.archived !== true,
     };
     return { value, errors: c.errors };
   }

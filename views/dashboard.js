@@ -34,7 +34,9 @@ export function dashboard(main) {
     section('Overdue', 'The act-by date has passed. Deal with these first.', groups.overdue, 'bad'),
     section('Act soon', `Act-by date within ${Renewals.SOON_DAYS} days.`, groups.actSoon, 'soon'),
     section('Coming up', `Sorted for now; act-by date within ${Renewals.HORIZON_DAYS} days.`, groups.sorted, 'ok'),
-    total === 0 && !noItems ? empty(`Nothing needs attention in the next ${Renewals.HORIZON_DAYS} days.`) : '',
+    // ADR-024: done my part, waiting on someone else; listed until renewed, never overdue.
+    section('In progress', 'Your part is done; waiting on someone else. Mark it renewed when it comes through.', groups.inProgress, 'waiting'),
+    total + groups.inProgress.length === 0 && !noItems ? empty(`Nothing needs attention in the next ${Renewals.HORIZON_DAYS} days.`) : '',
     noItems ? el('div', { class: 'card welcome' },
       el('h2', {}, 'Nothing tracked yet'),
       el('p', {}, 'Tap + to add your first renewal. Templates fill in the lead time and how often it repeats.')) : '');

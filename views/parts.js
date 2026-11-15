@@ -6,8 +6,8 @@ import { Model } from '../shared/model.js';
 import { data } from '../store/store.js';
 
 /** What each status says. Colour is never the only signal: every pill has words. */
-export const STATUS_LABEL = Object.freeze({ overdue: 'Overdue', actSoon: 'Act soon', sorted: 'Sorted', done: 'Done' });
-const STATUS_CLASS = Object.freeze({ overdue: 'bad', actSoon: 'soon', sorted: 'ok', done: 'muted-pill' });
+export const STATUS_LABEL = Object.freeze({ overdue: 'Overdue', actSoon: 'Act soon', sorted: 'Sorted', inProgress: 'In progress', done: 'Done' });
+const STATUS_CLASS = Object.freeze({ overdue: 'bad', actSoon: 'soon', sorted: 'ok', inProgress: 'waiting', done: 'muted-pill' });
 
 /**
  * @param {Status} status

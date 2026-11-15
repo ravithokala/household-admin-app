@@ -4,7 +4,8 @@ import { el, uk, relative, today } from '../dom.js';
 import { Renewals } from '../shared/renewals.js';
 import { Model } from '../shared/model.js';
 import { Templates } from '../shared/templates.js';
-import { data, setItemDeleted } from '../store/store.js';
+import { Validation } from '../shared/validation.js';
+import { data, setItemDeleted, saveItem } from '../store/store.js';
 import { statusPill, belongsTo, empty } from './parts.js';
 import { toast } from './sheet.js';
 import { itemSheet } from './itemForm.js';
@@ -37,6 +38,17 @@ export function itemDetail(main, id) {
     });
   };
 
+  // ADR-024: done my part, waiting on someone else. Saved as the item with only this changed.
+  const setInProgress = async (/** @type {Event} */ ev, /** @type {boolean} */ value) => {
+    const button = /** @type {HTMLButtonElement} */ (ev.currentTarget);
+    button.disabled = true;
+    const fields = Object.fromEntries(Object.entries(item).filter(([k]) => Validation.ITEM_INPUT.includes(k)));
+    const r = await saveItem(id, { ...fields, in_progress: value });
+    button.disabled = false;
+    if (!r.ok) { toast(r.errors.map((e) => e.message).join(' ')); return; }
+    toast(value ? `${item.title} is in progress.` : `${item.title} is back to do.`);
+  };
+
   main.replaceChildren(
     el('a', { class: 'back', href: '#/all' }, '‹ All items'),
     el('div', { class: `card detail status-${d.status}` },
@@ -61,7 +73,10 @@ export function itemDetail(main, id) {
         fact('Last changed', item.updated_at ? `${uk(item.updated_at.slice(0, 10))}${item.updated_by ? ` by ${item.updated_by}` : ''}` : null)),
       el('div', { class: 'actions' },
         item.archived ? '' : el('button', { class: 'primary', type: 'button', onclick: () => renewSheet(item) }, item.recurrence_unit === 'none' ? 'Renew or mark done' : 'Mark as renewed'),
-        el('button', { class: 'secondary', type: 'button', onclick: () => itemSheet(item) }, 'Edit'))),
+        item.archived ? '' : el('button', { class: 'secondary', type: 'button', onclick: (/** @type {Event} */ ev) => setInProgress(ev, !item.in_progress) },
+          item.in_progress ? 'Back to to-do' : 'In progress'),
+        el('button', { class: 'secondary', type: 'button', onclick: () => itemSheet(item) }, 'Edit')),
+      item.archived || item.in_progress ? '' : el('p', { class: 'muted small' }, 'In progress: your part is done and you are waiting on someone else. It is never overdue, and clears when you mark it renewed.')),
     el('section', { class: 'card' },
       el('h2', {}, 'Cost trend'),
       costChart(Renewals.costTrend(item, history))),
