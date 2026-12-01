@@ -16,13 +16,14 @@ import { list } from './views/list.js';
 import { itemDetail } from './views/item.js';
 import { more } from './views/more.js';
 import { entitiesScreen } from './views/entities.js';
+import { distanceScreen } from './views/distance.js';
 import { templatePicker } from './views/itemForm.js';
 
 /**
  * Household Admin (ADR-001). Starts the app, signs in, loads this phone's copy, keeps it in step
  * with the sheet, and sends each address to its screen:
  *   #/home  what needs attention     #/all  every item, searchable     #/item/<id>  one item
- *   #/more  settings, backup          #/entities  vehicles, homes and people
+ *   #/more  settings, backup          #/entities  vehicles, homes and people     #/distance/<id>  a vehicle's miles
  */
 
 const TABS = [['home', 'Home'], ['all', 'All'], ['more', 'More']];
@@ -30,11 +31,11 @@ const TABS = [['home', 'Home'], ['all', 'All'], ['more', 'More']];
 /** The screen and its argument from the address. */
 function route() {
   const [screen = 'home', arg = ''] = window.location.hash.replace(/^#\/?/, '').split('/');
-  return { screen: ['home', 'all', 'item', 'more', 'entities'].includes(screen) ? screen : 'home', arg: decodeURIComponent(arg) };
+  return { screen: ['home', 'all', 'item', 'more', 'entities', 'distance'].includes(screen) ? screen : 'home', arg: decodeURIComponent(arg) };
 }
 
 /** The tab a screen belongs to. @param {string} screen */
-const tabOf = (screen) => (screen === 'item' ? 'all' : screen === 'entities' ? 'more' : screen);
+const tabOf = (screen) => (screen === 'item' ? 'all' : screen === 'entities' || screen === 'distance' ? 'more' : screen);
 
 let signedIn = false;
 
@@ -49,6 +50,7 @@ function show() {
   else if (screen === 'all') list(main);
   else if (screen === 'item') itemDetail(main, arg);
   else if (screen === 'entities') entitiesScreen(main);
+  else if (screen === 'distance') distanceScreen(main, arg);
   else more(main, { signOut, signOutEverywhere });
   if (searching !== null) {
     const box = /** @type {HTMLInputElement|null} */ (main.querySelector('.search-input'));
@@ -56,7 +58,7 @@ function show() {
     box?.setSelectionRange(searching, searching);
   }
   document.querySelectorAll('#tabs a').forEach((a) => a.setAttribute('aria-current', String(a.getAttribute('data-tab') === tabOf(screen))));
-  $('add').hidden = screen === 'more' || screen === 'entities';
+  $('add').hidden = screen === 'more' || screen === 'entities' || screen === 'distance';
   showSyncState();
 }
 

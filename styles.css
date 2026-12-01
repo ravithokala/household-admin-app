@@ -160,6 +160,13 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(96px + env(safe
 .chart-value { fill: var(--text); font-size: 11px; font-weight: 600; }
 .chart-label { fill: var(--muted); font-size: 11px; }
 
+/* Distance by month (ADR-025) */
+.distance-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
+.distance-totals { grid-template-columns: repeat(2, 1fr); }
+.counter.miles { background: var(--accent-soft); color: var(--accent); }
+.add-reading { display: block; width: 100%; min-height: 46px; margin: 4px 0 10px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent);
+  font: inherit; font-weight: 650; cursor: pointer; }
+
 /* System check */
 .check-group { font-size: 14px; color: var(--muted); margin: 14px 0 4px; text-transform: uppercase; letter-spacing: 0.04em; }
 .checks { list-style: none; margin: 0; padding: 0; }

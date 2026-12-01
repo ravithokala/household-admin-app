@@ -21,7 +21,9 @@ const Model = (() => {
     'cost_pence', 'quotes', 'notes', 'version', 'updated_at', 'updated_by', 'is_sample']);
 
   const ENTITY_FIELDS = Object.freeze(['entity_id', 'entity_type', 'name', 'reg', 'make', 'model', 'address', 'is_rental',
-    'deleted', 'version', 'updated_at', 'updated_by', 'is_sample', 'calendar_code']);
+    'deleted', 'version', 'updated_at', 'updated_by', 'is_sample', 'calendar_code',
+    // ADR-025.
+    'readings']);
 
   /** The write log: one row per write from the app, so a resent offline write is applied once. */
   const OP_FIELDS = Object.freeze(['op_id', 'at', 'user', 'type', 'target_id', 'result']);
@@ -47,7 +49,7 @@ const Model = (() => {
   /** @returns {Entity} */
   const blankEntity = () => ({
     entity_id: '', entity_type: 'person', name: '', reg: null, make: null, model: null, address: null, is_rental: false,
-    deleted: false, version: 0, updated_at: null, updated_by: null, is_sample: false, calendar_code: null,
+    deleted: false, version: 0, updated_at: null, updated_by: null, is_sample: false, calendar_code: null, readings: [],
   });
 
   /**

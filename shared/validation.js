@@ -5,6 +5,7 @@ import { Dates } from './dates.js';
 import { Model } from './model.js';
 import { Templates } from './templates.js';
 import { Sensitive } from './sensitive.js';
+import { Distance } from './distance.js';
 
 /**
  * Checks and tidies what someone entered. The server always validates; the phone runs the same
@@ -26,7 +27,7 @@ const Validation = (() => {
   const ITEM_INPUT = Object.freeze(['title', 'category', 'template_id', 'entity_type', 'entity_id', 'due_date', 'lead_time_days',
     'recurrence_unit', 'recurrence_every', 'roll_from', 'owners', 'provider', 'reference', 'cost_pence', 'notes', 'attachments', 'archived',
     'on_calendar', 'in_progress']);
-  const ENTITY_INPUT = Object.freeze(['entity_type', 'name', 'reg', 'make', 'model', 'address', 'is_rental', 'calendar_code']);
+  const ENTITY_INPUT = Object.freeze(['entity_type', 'name', 'reg', 'make', 'model', 'address', 'is_rental', 'calendar_code', 'readings']);
   /** A Family Calendar participant code, e.g. C, RT (ADR-013). */
   const CALENDAR_CODE = /^[A-Z][A-Z0-9]{0,3}$/;
 
@@ -170,6 +171,22 @@ const Validation = (() => {
   }
 
   /**
+   * A vehicle's odometer readings, oldest first (ADR-025).
+   * @param {Entity['entity_type']} type
+   * @param {unknown} input
+   * @param {ReturnType<typeof collector>} c
+   * @returns {Reading[]}
+   */
+  function readings(type, input, c) {
+    if (type !== 'vehicle') return [];
+    if (!Array.isArray(input)) { c.add('readings', 'INVALID', 'must be a list'); return []; }
+    const list = input.map((r) => ({ on: String(r?.on ?? ''), miles: typeof r?.miles === 'number' ? Distance.round(r.miles) : NaN, new_start: r?.new_start === true }));
+    const wrong = Distance.problem(list);
+    if (wrong) c.add('readings', 'INVALID', wrong);
+    return Distance.sorted(list);
+  }
+
+  /**
    * A vehicle, home or person.
    * @param {Record<string, unknown>} input
    */
@@ -179,13 +196,15 @@ const Validation = (() => {
     if (!['vehicle', 'property', 'person'].includes(type)) c.add('entity_type', 'INVALID', 'must be vehicle, property or person');
     let reg = c.text('reg', input.reg, 10);
     if (reg) reg = reg.toUpperCase().replace(/\s+/g, '');
+    // A number plate, or a name for a vehicle without one, e.g. a bike (ADR-025).
+    const named = c.text('name', input.name, LIMITS.name);
     if (type === 'vehicle') {
-      if (!reg) c.add('reg', 'REQUIRED', 'is required');
-      else if (!/^[A-Z0-9]{2,8}$/.test(reg)) c.add('reg', 'INVALID', 'must be letters and numbers, e.g. AB12CDE');
+      if (!reg && !named) c.add('reg', 'REQUIRED', 'is required, unless you give it a name (e.g. a bike)');
+      else if (reg && !/^[A-Z0-9]{2,8}$/.test(reg)) c.add('reg', 'INVALID', 'must be letters and numbers, e.g. AB12CDE');
     }
-    let name = c.text('name', input.name, LIMITS.name);
+    let name = named;
     if (!name && type === 'vehicle' && reg) name = reg;
-    if (!name) c.add('name', 'REQUIRED', 'is required');
+    if (!name && type !== 'vehicle') c.add('name', 'REQUIRED', 'is required');
     let code = c.text('calendar_code', input.calendar_code, 4);
     if (code) code = code.toUpperCase();
     if (type === 'person' && code && code.length <= 4 && !CALENDAR_CODE.test(code)) c.add('calendar_code', 'INVALID', 'must be 1 to 4 letters or digits starting with a letter, e.g. C or RT');
@@ -198,6 +217,8 @@ const Validation = (() => {
       address: type === 'property' ? c.text('address', input.address, LIMITS.address) : null,
       is_rental: type === 'property' && input.is_rental === true,
       calendar_code: type === 'person' ? code : null,
+      // Only when sent (ADR-025): the edit form, or an app copy that does not know readings, never clears them.
+      ...(input.readings === undefined ? {} : { readings: readings(type, input.readings, c) }),
     };
     return { value, errors: c.errors };
   }

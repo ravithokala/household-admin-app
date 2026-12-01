@@ -32,7 +32,9 @@ export function entitiesScreen(main) {
               el('div', { class: 'row-title' }, e.name),
               el('div', { class: 'row-sub' }, [e.reg, [e.make, e.model].filter(Boolean).join(' '), e.address, e.is_rental ? 'Rental' : '',
                 e.calendar_code ? `Calendar: ${e.calendar_code}` : ''].filter(Boolean).join(' · ')),
-              el('div', { class: 'row-when' }, `${count(e.entity_id)} item(s)`)))))));
+              el('div', { class: 'row-when' }, `${count(e.entity_id)} item(s)`))),
+          // Odometer readings and miles by month (ADR-025).
+          type === 'vehicle' ? el('a', { class: 'link distance-link', href: `#/distance/${encodeURIComponent(e.entity_id)}` }, `Distance: ${e.name}`) : ''))));
     }));
 }
 
@@ -43,7 +45,7 @@ export function entitiesScreen(main) {
  * @param {(e: Entity) => void} [onSaved]
  */
 export function entitySheet(entity, type, onSaved) {
-  const name = input('text', entity?.name ?? null, { maxlength: 80, placeholder: type === 'vehicle' ? 'e.g. Family car (optional)' : '' });
+  const name = input('text', entity?.name ?? null, { maxlength: 80, placeholder: type === 'vehicle' ? 'e.g. Family car, E-bike' : '' });
   const code = input('text', entity?.calendar_code ?? null, { maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: 'e.g. C' });
   const reg = input('text', entity?.reg ?? null, { maxlength: 10, autocapitalize: 'characters', autocomplete: 'off' });
   const make = input('text', entity?.make ?? null, { maxlength: 80 });
@@ -71,7 +73,7 @@ export function entitySheet(entity, type, onSaved) {
   } }, 'Remove') : '';
 
   const sheet = openSheet(entity ? `Edit ${entity.name}` : `Add a ${label}`, el('div', { class: 'form' },
-    type === 'vehicle' ? [field('Registration', reg.node), field('Name', name.node), el('div', { class: 'row2' }, field('Make', make.node), field('Model', model.node))] : '',
+    type === 'vehicle' ? [field('Registration (blank if it has none, e.g. a bike)', reg.node), field('Name', name.node), el('div', { class: 'row2' }, field('Make', make.node), field('Model', model.node))] : '',
     type === 'property' ? [field('Name', name.node), field('Address', address.node), rental.node] : '',
     type === 'person' ? [field('Name', name.node), field('Code in the family calendar (optional)', code.node),
       el('p', { class: 'muted small' }, 'The letter the family calendar uses for this person, e.g. C. Their items shown on the calendar are marked with it.')] : '',
