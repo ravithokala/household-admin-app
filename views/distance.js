@@ -8,6 +8,7 @@ import { data, saveEntity } from '../store/store.js';
 import { openSheet, toast } from './sheet.js';
 import { field, input, checkbox, saveButton, showErrors } from './fields.js';
 import { empty } from './parts.js';
+import { entitySheet } from './entities.js';
 import { distanceChart, monthName } from './chart.js';
 
 /** @param {number} miles */
@@ -63,7 +64,9 @@ export function distanceScreen(main, id) {
 
   main.replaceChildren(
     back,
-    el('h1', { class: 'screen-title' }, `${entity.name}: distance`),
+    el('div', { class: 'toolbar' },
+      el('h1', { class: 'screen-title' }, `${entity.name}: distance`),
+      el('button', { class: 'link edit-vehicle', type: 'button', onclick: () => entitySheet(data.entities[id], 'vehicle', undefined, () => { location.hash = '#/entities'; }) }, 'Edit')),
     months.length === 0 ? '' : el('div', { class: 'counters distance-totals' },
       stat(mi(Distance.total(readings, shownYear)), shownYear === thisYear ? `${thisYear} so far` : shownYear),
       hasPrevious ? stat(mi(Distance.total(readings, previous.slice(0, 7))), `${monthName(previous.slice(0, 7))}${shownYear === thisYear ? '' : ` ${previous.slice(0, 4)}`}${soFar}`) : ''),

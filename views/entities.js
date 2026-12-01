@@ -11,6 +11,13 @@ import { empty } from './parts.js';
 const TYPES = ['vehicle', 'property', 'person'];
 
 /**
+ * Whether tapping it opens its Distance screen (ADR-028): a vehicle with no plate, e.g. a bike, or one that
+ * already has readings (ADR-027). Anything else opens its edit form.
+ * @param {Entity} e
+ */
+const hasDistance = (e) => e.entity_type === 'vehicle' && (!e.reg || (e.readings ?? []).length > 0);
+
+/**
  * Vehicles, homes and people that items belong to.
  * @param {HTMLElement} main
  */
@@ -27,14 +34,12 @@ export function entitiesScreen(main) {
         el('div', { class: 'section-head' }, el('h2', {}, `${label}s`),
           el('button', { class: 'link', type: 'button', onclick: () => entitySheet(null, type) }, `+ Add`)),
         of.length === 0 ? empty(`No ${label.toLowerCase()}s yet.`) : el('ul', { class: 'rows' }, of.map((e) => el('li', {},
-          el('button', { class: 'row', type: 'button', onclick: () => entitySheet(e, type) },
+          el('button', { class: 'row', type: 'button', onclick: () => { if (hasDistance(e)) location.hash = `#/distance/${encodeURIComponent(e.entity_id)}`; else entitySheet(e, type); } },
             el('div', { class: 'row-main' },
               el('div', { class: 'row-title' }, e.name),
               el('div', { class: 'row-sub' }, [e.reg, [e.make, e.model].filter(Boolean).join(' '), e.address, e.is_rental ? 'Rental' : '',
                 e.calendar_code ? `Calendar: ${e.calendar_code}` : ''].filter(Boolean).join(' · ')),
-              el('div', { class: 'row-when' }, `${count(e.entity_id)} item(s)`))),
-          // Odometer readings and miles by month, for a vehicle with no plate, e.g. a bike (ADR-025, ADR-027); one that already has readings keeps its link.
-          type === 'vehicle' && (!e.reg || (e.readings ?? []).length > 0) ? el('a', { class: 'link distance-link', href: `#/distance/${encodeURIComponent(e.entity_id)}` }, `Distance: ${e.name}`) : ''))));
+              el('div', { class: 'row-when' }, `${count(e.entity_id)} item(s)`)))))));
     }));
 }
 
@@ -43,8 +48,9 @@ export function entitiesScreen(main) {
  * @param {Entity|null} entity
  * @param {Entity['entity_type']} type
  * @param {(e: Entity) => void} [onSaved]
+ * @param {() => void} [onRemoved]
  */
-export function entitySheet(entity, type, onSaved) {
+export function entitySheet(entity, type, onSaved, onRemoved) {
   const name = input('text', entity?.name ?? null, { maxlength: 80, placeholder: type === 'vehicle' ? 'e.g. Family car, E-bike' : '' });
   const code = input('text', entity?.calendar_code ?? null, { maxlength: 4, autocapitalize: 'characters', autocomplete: 'off', placeholder: 'e.g. C' });
   const reg = input('text', entity?.reg ?? null, { maxlength: 10, autocapitalize: 'characters', autocomplete: 'off' });
@@ -70,6 +76,7 @@ export function entitySheet(entity, type, onSaved) {
     if (!r.ok) { showErrors(messages, r.errors); return; }
     sheet.close();
     toast(`Removed ${entity.name}.`);
+    onRemoved?.();
   } }, 'Remove') : '';
 
   const sheet = openSheet(entity ? `Edit ${entity.name}` : `Add a ${label}`, el('div', { class: 'form' },
