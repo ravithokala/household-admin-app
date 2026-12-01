@@ -64,7 +64,7 @@ export function itemDetail(main, id) {
       el('dl', { class: 'facts' },
         fact('Repeats', Model.recurrenceLabel(item.recurrence_unit, item.recurrence_every)),
         payment ? fact('Payment window', `opens on day ${item.opens_day} of the month`) : fact('Lead time', `${item.lead_time_days} days`),
-        fact('Family calendar', item.on_calendar ? `Shown, ${item.owners.join('+')}'s job, from ${uk(d.act_by)} until ${payment ? 'paid' : 'renewed'}` : null),
+        fact('Family calendar', item.on_calendar ? `Shown, ${item.owners.join('+')}'s job, from ${uk(d.act_by)} until ${payment ? 'paid' : 'renewed'}${item.calendar_app_only ? '; not printed' : ''}` : null),
         fact('Next date from', payment || item.recurrence_unit === 'none' ? null : item.roll_from === 'done' ? 'the day it is done' : 'the old due date'),
         fact('Provider', item.provider),
         fact('Reference', item.reference),

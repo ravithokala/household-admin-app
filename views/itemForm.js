@@ -122,8 +122,12 @@ export function itemSheet(item, template = null) {
   const owners = chips(status.users, start.owners.length ? start.owners : defaultOwner);
   const ownersField = field('Whose job on the calendar', owners.node);
   const calendarHint = el('p', { class: 'muted small' }, 'Appears in the family calendar from the act-by (or opening) date until it is renewed (or paid) here. Change it here, not in the calendar.');
-  const showOwners = () => { ownersField.hidden = !onCalendar.get(); calendarHint.hidden = !onCalendar.get(); };
-  onCalendar.box.addEventListener('change', showOwners);
+  // Not printed (ADR-029, the calendar's ADR-123): ticked by default for a payment.
+  const appOnly = checkbox(start.calendar_app_only === true, 'In the app only, not printed');
+  const showOwners = () => { [ownersField, calendarHint, appOnly.node].forEach((n) => { n.hidden = !onCalendar.get(); }); };
+  const suggestAppOnly = () => { if (paying()) appOnly.box.checked = true; };
+  onCalendar.box.addEventListener('change', () => { if (onCalendar.get()) suggestAppOnly(); showOwners(); });
+  payment.box.addEventListener('change', suggestAppOnly);
   showOwners();
 
   const provider = input('text', start.provider, { maxlength: 120 });
@@ -159,7 +163,7 @@ export function itemSheet(item, template = null) {
       archived: start.archived,
       // Kept as it is: set with the item's In progress button (ADR-024).
       in_progress: start.in_progress === true,
-      on_calendar: onCalendar.get(), owners: owners.get(),
+      on_calendar: onCalendar.get(), owners: owners.get(), calendar_app_only: onCalendar.get() && appOnly.get(),
     });
     if (!r.ok) { showErrors(messages, r.errors); return; }
     sheet.close();
@@ -178,6 +182,7 @@ export function itemSheet(item, template = null) {
     payment.node,
     rollField,
     onCalendar.node,
+    appOnly.node,
     ownersField,
     calendarHint,
     el('details', { class: 'more-fields', open: Boolean(start.provider || start.reference || start.cost_pence !== null || start.notes || start.attachments.length) },
