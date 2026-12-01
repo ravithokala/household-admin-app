@@ -71,31 +71,57 @@ export function itemSheet(item, template = null) {
   const due = input('date', start.due_date || null, { required: true });
   const lead = input('number', String(start.lead_time_days), { min: 0, max: 730, inputmode: 'numeric' });
   const actBy = el('p', { class: 'act-by' });
+  // ADR-029: a payment window, from a day of the month to the due date, instead of a lead time.
+  const payment = checkbox(Renewals.isPayment(start), 'Payment window: pay between a day of the month and the due date');
+  const opens = input('number', String(start.opens_day ?? 25), { min: 1, max: 31, inputmode: 'numeric' });
+  const paying = () => payment.get() && unit.get() !== 'none';
   const showActBy = () => {
     const d = due.get();
-    const n = Number(lead.get());
+    const n = Number(paying() ? opens.get() : lead.get());
+    if (paying()) {
+      actBy.textContent = d && Dates.isValid(d) && Number.isInteger(n) && n >= 1 && n <= 31
+        ? `Opens ${uk(Renewals.opensOn(d, n))}, pay by ${uk(d)}` : 'Enter the last day to pay and the day it opens.';
+      return;
+    }
     actBy.textContent = d && Dates.isValid(d) && Number.isInteger(n) && n >= 0
       ? `Act by ${uk(Renewals.actByDate(d, n))} (${n} days before the due date ${uk(d)})`
       : 'Enter the due date to see the act-by date.';
   };
   due.node.addEventListener('input', showActBy);
   lead.node.addEventListener('input', showActBy);
-  showActBy();
+  opens.node.addEventListener('input', showActBy);
 
   const unit = select(start.recurrence_unit, [['year', 'Years'], ['month', 'Months'], ['none', 'One-off (does not repeat)']]);
   const every = input('number', start.recurrence_every === null ? '1' : String(start.recurrence_every), { min: 1, max: 50, inputmode: 'numeric' });
   const everyField = field('Every', every.node);
-  const showEvery = () => { everyField.hidden = unit.get() === 'none'; };
-  unit.node.addEventListener('change', showEvery);
-  showEvery();
   const rollFrom = select(start.roll_from, [['due', 'The old due date (keeps the anniversary)'], ['done', 'The day it was done']]);
+  const rollField = field('Next due date counts from', rollFrom.node);
+  const dueField = field('Due / expiry date', due.node);
+  const leadField = field('Lead time (days)', lead.node);
+  const opensField = field('Opens on day (1 to 31)', opens.node);
+  const showRepeats = () => {
+    everyField.hidden = unit.get() === 'none';
+    payment.node.hidden = unit.get() === 'none';
+    leadField.hidden = paying();
+    opensField.hidden = !paying();
+    rollField.hidden = paying();
+    /** @type {HTMLElement} */ (dueField.firstChild).textContent = paying() ? 'Last day to pay' : 'Due / expiry date';
+    showActBy();
+  };
+  unit.node.addEventListener('change', showRepeats);
+  payment.box.addEventListener('change', () => {
+    // A new blank item starts as yearly; payments are mostly monthly.
+    if (payment.get() && !item && !template) { unit.node.value = 'month'; every.node.value = '1'; }
+    showRepeats();
+  });
+  showRepeats();
 
   // Family Calendar (ADR-013): a read-only reminder there, from act-by to the due date; whose job, RT by default.
   const onCalendar = checkbox(start.on_calendar, 'Show on the family calendar');
   const defaultOwner = status.users.includes('RT') ? ['RT'] : status.users.slice(0, 1);
   const owners = chips(status.users, start.owners.length ? start.owners : defaultOwner);
   const ownersField = field('Whose job on the calendar', owners.node);
-  const calendarHint = el('p', { class: 'muted small' }, 'Appears in the family calendar from the act-by date until it is renewed here. Change it here, not in the calendar.');
+  const calendarHint = el('p', { class: 'muted small' }, 'Appears in the family calendar from the act-by (or opening) date until it is renewed (or paid) here. Change it here, not in the calendar.');
   const showOwners = () => { ownersField.hidden = !onCalendar.get(); calendarHint.hidden = !onCalendar.get(); };
   onCalendar.box.addEventListener('change', showOwners);
   showOwners();
@@ -120,9 +146,14 @@ export function itemSheet(item, template = null) {
   const messages = el('div', { class: 'messages' });
   const save = saveButton(item ? 'Save' : 'Add', async () => {
     const id = item?.item_id ?? newId;
+    const day = Number(opens.get());
+    if (paying() && !(Number.isInteger(day) && day >= 1 && day <= 31)) {
+      showErrors(messages, [{ field: 'opens_day', code: 'INVALID', message: 'must be a whole number from 1 to 31' }]);
+      return;
+    }
     const r = await saveItem(id, {
       title: title.get(), category: category.get(), template_id: start.template_id, entity_type: entityType.get(), entity_id: entityId.get(),
-      due_date: due.get(), lead_time_days: lead.get(), recurrence_unit: unit.get(), recurrence_every: every.get(), roll_from: rollFrom.get(),
+      due_date: due.get(), lead_time_days: lead.get(), opens_day: paying() ? day : null, recurrence_unit: unit.get(), recurrence_every: every.get(), roll_from: rollFrom.get(),
       provider: provider.get(), reference: reference.get(), cost_pence: cost.get(), notes: notes.get(),
       attachments: refFields.map((f) => ({ label: f.label.get(), location: f.location.get() })).filter((a) => a.label || a.location),
       archived: start.archived,
@@ -141,10 +172,11 @@ export function itemSheet(item, template = null) {
     field('Title', title.node),
     el('div', { class: 'row2' }, field('Category', category.node), field('Belongs to', entityType.node)),
     entityChoice,
-    el('div', { class: 'row2' }, field('Due / expiry date', due.node), field('Lead time (days)', lead.node)),
+    el('div', { class: 'row2' }, dueField, leadField, opensField),
     actBy,
     el('div', { class: 'row2' }, field('Repeats', unit.node), everyField),
-    field('Next due date counts from', rollFrom.node),
+    payment.node,
+    rollField,
     onCalendar.node,
     ownersField,
     calendarHint,

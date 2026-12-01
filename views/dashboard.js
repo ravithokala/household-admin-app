@@ -31,8 +31,8 @@ export function dashboard(main) {
       counter('bad', groups.overdue.length, 'Overdue'),
       counter('soon', groups.actSoon.length, 'Act soon'),
       counter('ok', groups.sorted.length, 'Coming up')),
-    section('Overdue', 'The act-by date has passed. Deal with these first.', groups.overdue, 'bad'),
-    section('Act soon', `Act-by date within ${Renewals.SOON_DAYS} days.`, groups.actSoon, 'soon'),
+    section('Overdue', 'The act-by or pay-by date has passed. Deal with these first.', groups.overdue, 'bad'),
+    section('Act soon', `Act-by date within ${Renewals.SOON_DAYS} days, or a payment to make now.`, groups.actSoon, 'soon'),
     section('Coming up', `Sorted for now; act-by date within ${Renewals.HORIZON_DAYS} days.`, groups.sorted, 'ok'),
     // ADR-024: done my part, waiting on someone else; listed until renewed, never overdue.
     section('In progress', 'Your part is done; waiting on someone else. Mark it renewed when it comes through.', groups.inProgress, 'waiting'),

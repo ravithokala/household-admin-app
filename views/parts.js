@@ -12,8 +12,10 @@ const STATUS_CLASS = Object.freeze({ overdue: 'bad', actSoon: 'soon', sorted: 'o
 /**
  * @param {Status} status
  * @param {boolean} [expired]
+ * @param {boolean} [payment]  ADR-029
  */
-export const statusPill = (status, expired = false) => el('span', { class: `pill ${STATUS_CLASS[status]}` }, expired ? 'Expired' : STATUS_LABEL[status]);
+export const statusPill = (status, expired = false, payment = false) => el('span', { class: `pill ${STATUS_CLASS[status]}` },
+  expired ? 'Expired' : payment && status === 'actSoon' ? 'To pay' : STATUS_LABEL[status]);
 
 /** What an item belongs to, e.g. 'Family car · AB12CDE', 'Household'. @param {Item} item */
 export function belongsTo(item) {
@@ -24,6 +26,14 @@ export function belongsTo(item) {
 }
 
 /**
+ * When a payment is to be made (ADR-029).
+ * @param {Item} item @param {ReturnType<typeof Renewals.describe>} d
+ */
+const payWhen = (item, d) => (d.days_to_due < 0 ? `Pay by was ${uk(item.due_date)} (${relative(d.days_to_due)})`
+  : d.days_to_act > 0 ? `Opens ${uk(d.act_by)} (${relative(d.days_to_act)}) · pay by ${uk(item.due_date)}`
+    : `Pay by ${uk(item.due_date)} (${relative(d.days_to_due)})`);
+
+/**
  * One item in a list: title, what it is for, the act-by date, and its status.
  * @param {Item} item
  */
@@ -31,6 +41,7 @@ export function itemRow(item) {
   const d = Renewals.describe(item, today());
   const when = item.archived
     ? `Done · was due ${uk(item.due_date)}`
+    : Renewals.isPayment(item) ? payWhen(item, d)
     : d.days_to_act < 0
       ? `Act-by was ${uk(d.act_by)} (${relative(d.days_to_act)}) · due ${uk(item.due_date)}`
       : `Act by ${uk(d.act_by)} (${relative(d.days_to_act)}) · due ${uk(item.due_date)}`;
@@ -40,7 +51,7 @@ export function itemRow(item) {
         el('div', { class: 'row-title' }, item.title),
         el('div', { class: 'row-sub' }, belongsTo(item)),
         el('div', { class: 'row-when' }, when)),
-      statusPill(d.status, d.expired)));
+      statusPill(d.status, d.expired, Renewals.isPayment(item))));
 }
 
 /** @param {string} text */

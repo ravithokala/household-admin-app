@@ -26,7 +26,7 @@ const Validation = (() => {
   /** Fields the app may change on an item; the server sets the rest. */
   const ITEM_INPUT = Object.freeze(['title', 'category', 'template_id', 'entity_type', 'entity_id', 'due_date', 'lead_time_days',
     'recurrence_unit', 'recurrence_every', 'roll_from', 'owners', 'provider', 'reference', 'cost_pence', 'notes', 'attachments', 'archived',
-    'on_calendar', 'in_progress']);
+    'on_calendar', 'in_progress', 'opens_day', 'calendar_app_only']);
   const ENTITY_INPUT = Object.freeze(['entity_type', 'name', 'reg', 'make', 'model', 'address', 'is_rental', 'calendar_code', 'readings']);
   /** A Family Calendar participant code, e.g. C, RT (ADR-013). */
   const CALENDAR_CODE = /^[A-Z][A-Z0-9]{0,3}$/;
@@ -145,6 +145,9 @@ const Validation = (() => {
       }
     }
 
+    const opensDay = c.int('opens_day', input.opens_day, 1, 31);
+    if (opensDay !== null && unit === 'none') c.add('opens_day', 'NOT_ALLOWED', 'needs an item that repeats');
+
     const value = {
       title: title ?? '',
       category: category ?? 'other',
@@ -166,6 +169,9 @@ const Validation = (() => {
       on_calendar: onCalendar,
       // ADR-024: a done item is not in progress.
       in_progress: input.in_progress === true && input.archived !== true,
+      // Only when sent (ADR-029): an app copy that does not know them never clears them.
+      ...(input.opens_day === undefined ? {} : { opens_day: opensDay }),
+      ...(input.calendar_app_only === undefined ? {} : { calendar_app_only: onCalendar && input.calendar_app_only === true }),
     };
     return { value, errors: c.errors };
   }

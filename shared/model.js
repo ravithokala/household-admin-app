@@ -15,7 +15,9 @@ const Model = (() => {
     'lead_time_days', 'recurrence_unit', 'recurrence_every', 'roll_from', 'owners', 'provider', 'reference', 'cost_pence',
     'notes', 'attachments', 'archived', 'deleted', 'version', 'updated_at', 'updated_by', 'is_sample', 'on_calendar',
     // ADR-024.
-    'in_progress']);
+    'in_progress',
+    // ADR-029.
+    'opens_day', 'calendar_app_only']);
 
   const HISTORY_FIELDS = Object.freeze(['history_id', 'item_id', 'renewed_on', 'previous_due_date', 'new_due_date', 'provider',
     'cost_pence', 'quotes', 'notes', 'version', 'updated_at', 'updated_by', 'is_sample']);
@@ -44,6 +46,7 @@ const Model = (() => {
     lead_time_days: 30, recurrence_unit: 'year', recurrence_every: 1, roll_from: 'due', owners: [], provider: null,
     reference: null, cost_pence: null, notes: null, attachments: [], archived: false, deleted: false, version: 0,
     updated_at: null, updated_by: null, is_sample: false, on_calendar: false, in_progress: false,
+    opens_day: null, calendar_app_only: false,
   });
 
   /** @returns {Entity} */

@@ -13,6 +13,9 @@ import { Dates } from './dates.js';
  *   inProgress (blue) done my part, waiting on someone else (ADR-024): never overdue; cleared when renewed
  *   done              a one-off that has been dealt with (archived)
  *
+ * A payment (opens_day set, ADR-029) has a window instead of a lead time: from its opening day to the due
+ * date. Before it opens it is sorted (and not on the dashboard), while open actSoon, after the due date overdue.
+ *
  * Shared with the phone app: scripts/sync-shared.js copies this file to pwa/shared/.
  */
 const Renewals = (() => {
@@ -24,8 +27,39 @@ const Renewals = (() => {
   /** @param {string} dueDate @param {number} leadTimeDays */
   const actByDate = (dueDate, leadTimeDays) => Dates.addDays(dueDate, -leadTimeDays);
 
+  /** @param {{ opens_day?: number|null }} item */
+  const isPayment = (item) => typeof item.opens_day === 'number';
+
   /**
-   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean }} item
+   * The day a payment window opens: the latest such day of the month on or before the due date. A day
+   * the month does not have is its last day.
+   * @param {string} dueDate @param {number} opensDay
+   */
+  function opensOn(dueDate, opensDay) {
+    const first = `${dueDate.slice(0, 7)}-01`;
+    const inMonth = (/** @type {string} */ monthStart) => {
+      const [y, m] = monthStart.split('-').map(Number);
+      return Dates.addDays(monthStart, Math.min(opensDay, Dates.daysInMonth(y, m - 1)) - 1);
+    };
+    const same = inMonth(first);
+    return same <= dueDate ? same : inMonth(Dates.addMonths(first, -1));
+  }
+
+  /**
+   * An item ready to store: a payment's lead time follows its window (so the act-by date, and the Family
+   * Calendar, start on the opening day) and its next date counts from the due date. A one-off is no payment.
+   * @param {Item} item
+   * @returns {Item}
+   */
+  function settled(item) {
+    if (!isPayment(item)) return item;
+    if (item.recurrence_unit === 'none') return { ...item, opens_day: null };
+    const opens = opensOn(item.due_date, /** @type {number} */ (item.opens_day));
+    return { ...item, lead_time_days: Dates.daysBetween(opens, item.due_date), roll_from: 'due' };
+  }
+
+  /**
+   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean, opens_day?: number|null }} item
    * @param {string} today
    * @returns {Status}
    */
@@ -33,13 +67,14 @@ const Renewals = (() => {
     if (item.archived) return 'done';
     if (item.in_progress === true) return 'inProgress';
     const actBy = actByDate(item.due_date, item.lead_time_days);
+    if (isPayment(item)) return today > item.due_date ? 'overdue' : today >= actBy ? 'actSoon' : 'sorted';
     if (today > actBy) return 'overdue';
     return Dates.daysBetween(today, actBy) <= SOON_DAYS ? 'actSoon' : 'sorted';
   }
 
   /**
    * Everything the screens show about an item's dates.
-   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean }} item
+   * @param {Pick<Item, 'due_date'|'lead_time_days'|'archived'> & { in_progress?: boolean, opens_day?: number|null }} item
    * @param {string} today
    */
   function describe(item, today) {
@@ -47,7 +82,7 @@ const Renewals = (() => {
     return {
       act_by: actBy,
       status: status(item, today),
-      expired: !item.archived && item.in_progress !== true && today > item.due_date,
+      expired: !item.archived && item.in_progress !== true && !isPayment(item) && today > item.due_date,
       days_to_act: Dates.daysBetween(today, actBy),
       days_to_due: Dates.daysBetween(today, item.due_date),
     };
@@ -56,7 +91,7 @@ const Renewals = (() => {
   /**
    * The dashboard: live items whose act-by date is on or before today + horizon, grouped by
    * status, each group soonest act-by first. In progress ones (ADR-024) are all listed, whatever
-   * their dates, until renewed.
+   * their dates, until renewed; a payment (ADR-029) only once its window is open.
    * @template {Item} T
    * @param {T[]} items
    * @param {string} today
@@ -69,7 +104,7 @@ const Renewals = (() => {
     for (const item of sortByActBy(items.filter((i) => !i.deleted && !i.archived))) {
       const s = status(item, today);
       if (s === 'inProgress') { groups.inProgress.push(item); continue; }
-      if (actByDate(item.due_date, item.lead_time_days) > limit) continue;
+      if (actByDate(item.due_date, item.lead_time_days) > limit || (isPayment(item) && s === 'sorted')) continue;
       if (s !== 'done') groups[s].push(item);
     }
     return groups;
@@ -100,13 +135,15 @@ const Renewals = (() => {
   /**
    * The due date to suggest when an item is renewed; the user confirms or changes it. Null for a
    * one-off. From the old due date (roll_from 'due'), moved on whole periods until it is after the
-   * renewal date, or from the renewal date itself (roll_from 'done').
-   * @param {Pick<Item, 'due_date'|'recurrence_unit'|'recurrence_every'|'roll_from'>} item
+   * renewal date, or from the renewal date itself (roll_from 'done'). A payment (ADR-029) moves on one
+   * period however late it was paid, so a missed one still shows.
+   * @param {Pick<Item, 'due_date'|'recurrence_unit'|'recurrence_every'|'roll_from'> & { opens_day?: number|null }} item
    * @param {string} renewedOn
    * @returns {string|null}
    */
   function suggestNextDue(item, renewedOn) {
     if (item.recurrence_unit === 'none' || !item.recurrence_every) return null;
+    if (isPayment(item)) return addPeriod(item.due_date, item.recurrence_unit, item.recurrence_every);
     if (item.roll_from === 'done') return addPeriod(renewedOn, item.recurrence_unit, item.recurrence_every);
     // Count periods from the original date, so month-end dates do not drift (31 Jan → 28 Feb → 31 Mar).
     for (let n = 1; n <= 1000; n += 1) {
@@ -141,7 +178,7 @@ const Renewals = (() => {
       updated_by: meta.user,
       is_sample: item.is_sample,
     };
-    const rolled = {
+    const rolled = settled({
       ...item,
       due_date: renewal.new_due_date ?? item.due_date,
       provider: renewal.provider ?? item.provider,
@@ -152,7 +189,7 @@ const Renewals = (() => {
       version: item.version + 1,
       updated_at: meta.now,
       updated_by: meta.user,
-    };
+    });
     return { item: rolled, history };
   }
 
@@ -169,7 +206,7 @@ const Renewals = (() => {
       .map((h) => ({ date: h.renewed_on, cost_pence: /** @type {number} */ (h.cost_pence) }));
   }
 
-  return { SOON_DAYS, HORIZON_DAYS, actByDate, status, describe, attention, sortByActBy, addPeriod, suggestNextDue, renew, costTrend };
+  return { SOON_DAYS, HORIZON_DAYS, actByDate, isPayment, opensOn, settled, status, describe, attention, sortByActBy, addPeriod, suggestNextDue, renew, costTrend };
 })();
 
 export { Renewals };

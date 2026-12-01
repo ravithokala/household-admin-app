@@ -8,9 +8,10 @@ import { Model } from '../shared/model.js';
  * previous one. Hand-drawn SVG: no chart library. Values are labelled directly, so the chart
  * reads without hovering, and a text summary sits beside it for screen readers.
  * @param {Array<{ date: string, cost_pence: number }>} points
+ * @param {boolean} [monthly]  a payment's (ADR-029): named by month, not year
  */
-export function costChart(points) {
-  if (points.length === 0) return el('p', { class: 'muted small' }, 'No costs recorded yet. They are added each time the item is marked as renewed.');
+export function costChart(points, monthly = false) {
+  if (points.length === 0) return el('p', { class: 'muted small' }, `No costs recorded yet. They are added each time the item is marked as ${monthly ? 'paid' : 'renewed'}.`);
   const shown = points.slice(-8);
   const width = 320;
   const height = 150;
@@ -29,7 +30,7 @@ export function costChart(points) {
       return [
         svg('rect', { x, y, width: bar, height: h, rx: 3, class: last ? 'chart-bar latest' : 'chart-bar' }),
         svg('text', { x: x + bar / 2, y: y - 6, class: 'chart-value', 'text-anchor': 'middle' }, Model.money(Math.round(p.cost_pence / 100) * 100)),
-        svg('text', { x: x + bar / 2, y: height - 6, class: 'chart-label', 'text-anchor': 'middle' }, p.date.slice(0, 4)),
+        svg('text', { x: x + bar / 2, y: height - 6, class: 'chart-label', 'text-anchor': 'middle' }, monthly ? monthName(p.date.slice(0, 7)) : p.date.slice(0, 4)),
       ];
     }));
   const first = shown[0].cost_pence;
@@ -38,7 +39,7 @@ export function costChart(points) {
   const summary = shown.map((p) => `${uk(p.date)}: ${Model.money(p.cost_pence)}`).join('; ');
   return el('figure', { class: 'chart-wrap' }, chart,
     el('figcaption', { class: 'muted small' },
-      change === null ? `Latest ${Model.money(latest)}.` : `Latest ${Model.money(latest)}, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${shown[0].date.slice(0, 4)}.`,
+      change === null ? `Latest ${Model.money(latest)}.` : `Latest ${Model.money(latest)}, ${change >= 0 ? 'up' : 'down'} ${Math.abs(change)}% since ${monthly ? `${monthName(shown[0].date.slice(0, 7))} ` : ''}${shown[0].date.slice(0, 4)}.`,
       el('span', { class: 'sr-only' }, ` ${summary}`)));
 }
 

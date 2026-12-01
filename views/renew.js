@@ -13,6 +13,7 @@ import { field, input, textarea, money, saveButton, showErrors, linkDates } from
  * @param {Item} item
  */
 export function renewSheet(item) {
+  if (Renewals.isPayment(item)) { paidSheet(item); return; }
   const oneOff = item.recurrence_unit === 'none';
   const renewedOn = input('date', today(), { max: today() });
   const newDue = input('date', Renewals.suggestNextDue(item, today()));
@@ -76,4 +77,30 @@ export function renewSheet(item) {
     messages,
     el('div', { class: 'actions' }, save)));
   addQuote();
+}
+
+/**
+ * Mark as paid (ADR-029): today and last time's amount filled in, so usually just the button. The next
+ * one is a period after this one, however late it was paid.
+ * @param {Item} item
+ */
+function paidSheet(item) {
+  const paidOn = input('date', today(), { max: today(), required: true });
+  const amount = money(item.cost_pence);
+  const next = input('date', Renewals.suggestNextDue(item, today()), { required: true });
+  const notes = textarea(null, { maxlength: 2000, rows: 2 });
+  const messages = el('div', { class: 'messages' });
+  const save = saveButton('Mark as paid', async () => {
+    const r = await renewItem(item.item_id, { renewed_on: paidOn.get(), new_due_date: next.get(), provider: item.provider, cost_pence: amount.get(), notes: notes.get(), quotes: [] });
+    if (!r.ok) { showErrors(messages, r.errors); return; }
+    sheet.close();
+    toast(`${item.title} paid: next by ${uk(next.get() ?? '')}.`);
+  });
+  const sheet = openSheet(`Pay ${item.title}`, el('div', { class: 'form' },
+    el('p', { class: 'muted' }, `To pay by ${uk(item.due_date)}.`),
+    el('div', { class: 'row2' }, field('Paid on', paidOn.node), field('Amount (optional)', amount.node)),
+    field('Next pay-by date', next.node),
+    field('Notes', notes.node),
+    messages,
+    el('div', { class: 'actions' }, save)));
 }

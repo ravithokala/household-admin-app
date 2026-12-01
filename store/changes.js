@@ -39,8 +39,8 @@ export function saveItem(data, id, fields, who) {
   if (checked.errors.length) return { ok: false, errors: checked.errors };
   const base = existing?.version ?? 0;
   /** @type {Item} */
-  const item = { ...(existing ?? Model.blankItem()), ...checked.value, item_id: id, deleted: false, version: base + 1,
-    updated_at: who.now, updated_by: who.user, is_sample: existing?.is_sample ?? false };
+  const item = Renewals.settled({ ...(existing ?? Model.blankItem()), ...checked.value, item_id: id, deleted: false, version: base + 1,
+    updated_at: who.now, updated_by: who.user, is_sample: existing?.is_sample ?? false });
   return { ok: true, op: { op_id: who.newId(), type: 'item.upsert', payload: { item_id: id, base_version: base, fields: checked.value } }, rows: rowsOf({ items: [item] }) };
 }
 
