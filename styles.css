@@ -163,6 +163,10 @@ main { max-width: 760px; margin: 0 auto; padding: 12px 16px calc(96px + env(safe
 /* Distance by month (ADR-025) */
 .distance-link { display: inline-flex; align-items: center; min-height: 44px; padding: 0 14px; }
 .distance-totals { grid-template-columns: repeat(2, 1fr); }
+.year-nav { display: flex; align-items: center; margin: -8px -8px 0 0; }
+.year-shown { font-weight: 650; font-variant-numeric: tabular-nums; }
+.year-step { min-width: 44px; min-height: 44px; border: 0; background: none; color: var(--accent); font: inherit; font-size: 24px; line-height: 1; cursor: pointer; }
+.year-step:disabled { color: var(--muted); opacity: 0.35; cursor: default; }
 .counter.miles { background: var(--accent-soft); color: var(--accent); }
 .add-reading { display: block; width: 100%; min-height: 46px; margin: 4px 0 10px; border: 0; border-radius: 10px; background: var(--accent); color: var(--on-accent);
   font: inherit; font-weight: 650; cursor: pointer; }

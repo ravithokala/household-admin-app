@@ -25,6 +25,10 @@ function saveReadings(id, readings) {
   return saveEntity(id, { ...fields, readings });
 }
 
+/** The year being looked at (ADR-026), kept while this screen is redrawn; leaving it goes back to this year. @type {string|null} */
+let viewed = null;
+window.addEventListener('hashchange', () => { viewed = null; });
+
 /**
  * A vehicle's distance by month from its odometer readings (ADR-025).
  * @param {HTMLElement} main
@@ -39,13 +43,21 @@ export function distanceScreen(main, id) {
   }
   const readings = Distance.withSince(readingsOf(id));
   const last = readings[readings.length - 1];
-  const year = today().slice(0, 4);
+  const thisYear = today().slice(0, 4);
   const previous = Dates.addMonths(`${today().slice(0, 7)}-01`, -1);
   const previousEnd = Dates.addDays(`${today().slice(0, 7)}-01`, -1);
   const months = Distance.byMonth(readings);
+  const firstYear = months.length ? months[0].month.slice(0, 4) : thisYear;
+  const shownYear = viewed !== null && viewed >= firstYear && viewed <= thisYear ? viewed : thisYear;
   // A month counts up to the last reading: until one at its end, it says so.
   const soFar = last && last.on < previousEnd && last.on >= previous ? ` to ${uk(last.on)}` : '';
   const hasPrevious = months.some((m) => m.month === previous.slice(0, 7));
+  const step = (/** @type {number} */ by, /** @type {string} */ sign, /** @type {string} */ label, /** @type {boolean} */ end) =>
+    el('button', { class: 'year-step', type: 'button', 'aria-label': label, disabled: end, onclick: () => {
+      viewed = String(Number(shownYear) + by);
+      distanceScreen(main, id);
+      /** @type {HTMLElement|null} */ (main.querySelector(`.year-step[aria-label="${label}"]`))?.focus();
+    } }, sign);
   const stat = (/** @type {string} */ value, /** @type {string} */ label) =>
     el('div', { class: 'counter miles' }, el('span', { class: 'counter-number' }, value), el('span', { class: 'counter-label' }, label));
 
@@ -53,12 +65,16 @@ export function distanceScreen(main, id) {
     back,
     el('h1', { class: 'screen-title' }, `${entity.name}: distance`),
     months.length === 0 ? '' : el('div', { class: 'counters distance-totals' },
-      stat(mi(Distance.total(readings, year)), `${year} so far`),
-      hasPrevious ? stat(mi(Distance.total(readings, previous.slice(0, 7))), `${monthName(previous.slice(0, 7))}${soFar}`) : ''),
+      stat(mi(Distance.total(readings, shownYear)), shownYear === thisYear ? `${thisYear} so far` : shownYear),
+      hasPrevious ? stat(mi(Distance.total(readings, previous.slice(0, 7))), `${monthName(previous.slice(0, 7))}${shownYear === thisYear ? '' : ` ${previous.slice(0, 4)}`}${soFar}`) : ''),
     el('button', { class: 'add-reading', type: 'button', onclick: () => readingSheet(id, null) }, '+ Add reading'),
     el('section', { class: 'card' },
-      el('h2', {}, 'Miles by month'),
-      distanceChart(months)),
+      el('div', { class: 'section-head' }, el('h2', {}, 'Miles by month'), months.length === 0 ? '' : el('div', { class: 'year-nav' },
+        step(-1, '‹', 'Earlier year', shownYear <= firstYear),
+        el('span', { class: 'year-shown', 'aria-live': 'polite' }, shownYear),
+        step(1, '›', 'Later year', shownYear >= thisYear))),
+      months.length === 0 ? el('p', { class: 'muted small' }, 'The chart starts with the second reading.')
+        : distanceChart(Distance.ofYear(months, shownYear), Math.max(...months.map((m) => m.miles)), months[months.length - 1].month)),
     el('section', { class: 'card' },
       el('h2', {}, 'Readings'),
       readings.length === 0 ? empty('No readings yet. The first one is the starting point.') : el('ul', { class: 'rows' }, [...readings].reverse().map((r, i) => el('li', {},

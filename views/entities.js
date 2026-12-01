@@ -33,8 +33,8 @@ export function entitiesScreen(main) {
               el('div', { class: 'row-sub' }, [e.reg, [e.make, e.model].filter(Boolean).join(' '), e.address, e.is_rental ? 'Rental' : '',
                 e.calendar_code ? `Calendar: ${e.calendar_code}` : ''].filter(Boolean).join(' · ')),
               el('div', { class: 'row-when' }, `${count(e.entity_id)} item(s)`))),
-          // Odometer readings and miles by month (ADR-025).
-          type === 'vehicle' ? el('a', { class: 'link distance-link', href: `#/distance/${encodeURIComponent(e.entity_id)}` }, `Distance: ${e.name}`) : ''))));
+          // Odometer readings and miles by month, for a vehicle with no plate, e.g. a bike (ADR-025, ADR-027); one that already has readings keeps its link.
+          type === 'vehicle' && (!e.reg || (e.readings ?? []).length > 0) ? el('a', { class: 'link distance-link', href: `#/distance/${encodeURIComponent(e.entity_id)}` }, `Distance: ${e.name}`) : ''))));
     }));
 }
 

@@ -76,7 +76,21 @@ const Distance = (() => {
   /** @param {ReadonlyArray<Reading>} readings @param {string} prefix  YYYY or YYYY-MM */
   const total = (readings, prefix) => round(byMonth(readings).filter((m) => m.month.startsWith(prefix)).reduce((sum, m) => sum + m.miles, 0));
 
-  return { MAX_MILES, MAX_READINGS, sorted, round, problem, withSince, byMonth, total };
+  /**
+   * A year's months, January to December: null where nothing is counted, which is not the same as 0 miles.
+   * @param {ReadonlyArray<{ month: string, miles: number }>} months  from byMonth
+   * @param {string} year
+   * @returns {Array<{ month: string, miles: number|null }>}
+   */
+  function ofYear(months, year) {
+    return Array.from({ length: 12 }, (_, i) => {
+      const month = `${year}-${String(i + 1).padStart(2, '0')}`;
+      const found = months.find((m) => m.month === month);
+      return { month, miles: found ? found.miles : null };
+    });
+  }
+
+  return { MAX_MILES, MAX_READINGS, sorted, round, problem, withSince, byMonth, total, ofYear };
 })();
 
 export { Distance };
